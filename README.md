@@ -215,6 +215,73 @@ esfuerzos por fase y actividad.
 Los cambios recalculan los resultados en el navegador. El estado del proyecto
 es temporal y no se conserva al recargar la página.
 
+## Ejemplo de referencia: 8.434 KSLOC
+
+Este caso permite contrastar la aplicación con la herramienta web USC COCOMO II.
+En esa herramienta selecciona **Source Lines of Code (SLOC)** e introduce
+**8434** líneas nuevas. En esta aplicación el campo está expresado en KSLOC, así
+que introduce **8.434** (`8434 / 1000`). No uses puntos de función: la
+conversión propia de la herramienta cambiaría el tamaño del ejemplo.
+
+### Entradas
+
+| Parámetro | Valor |
+| --- | --- |
+| Método de dimensionamiento | SLOC |
+| SLOC nuevo | 8434 (en esta aplicación: 8.434 KSLOC) |
+| Código reutilizado y modificado | 0 |
+| Volatilidad de requerimientos (REVL) | 0 % |
+| SCED | Nominal |
+
+![Tamaño directo por SLOC con 8.434 KSLOC y reutilización en cero](./public/images/example-sizing.png)
+
+| Factor de escala | Calificación |
+| --- | --- |
+| Precedentedness (PREC) | Nominal |
+| Development Flexibility (FLEX) | Alto |
+| Architecture / Risk Resolution (RESL) | Alto |
+| Team Cohesion (TEAM) | Alto |
+| Process Maturity (PMAT) | Nominal |
+
+![Factores de escala del ejemplo y su exponente E](./public/images/example-scale.png)
+
+Cambia únicamente estos cuatro conductores de costo; deja todos los demás en
+Nominal:
+
+| Conductor de costo | Calificación | Multiplicador |
+| --- | --- | ---: |
+| Required Software Reliability (RELY) | Alto | 1.10 |
+| Developed for Reusability (RUSE) | Alto | 1.07 |
+| Language and Toolset Experience (LTEX) | Alto | 0.91 |
+| Use of Software Tools (TOOL) | Alto | 0.90 |
+
+### Resultado
+
+| Salida | Resultado de esta aplicación | Aproximación |
+| --- | ---: | ---: |
+| Esfuerzo | 27.43 PM | 27.4 PM |
+| Cronograma | 10.3 meses | 10.3 meses |
+| Personal promedio (FSP) | 2.67 personas | 2.7 personas |
+
+![Resultados del caso de ejemplo: esfuerzo, cronograma y personal promedio](./public/images/example-results.png)
+
+Puede haber diferencias de redondeo en el último decimal. Si el resultado es
+muy distinto, confirma que el tamaño sea **8434 SLOC** (o **8.434 KSLOC** en
+esta aplicación), que se eligió SLOC y que no se modificaron otros conductores.
+
+Deja vacío el costo por persona-mes en USC si no tienes una tarifa que quieras
+evaluar. En esta aplicación el costo se configura mediante una tarifa por hora;
+la captura usa **0 USD/h** para no presentar un costo hipotético como si fuera
+el presupuesto del proyecto. Del mismo modo, introducir Bs. 9.000 en USC puede
+mostrar aproximadamente Bs. 246.870, pero ese cálculo no constituye un
+presupuesto.
+
+El esfuerzo resultante supera la línea base de **12,43 PM**. No ajustes los
+niveles para acercar ambos valores: este ejemplo usa la constante genérica de
+COCOMO II (**A = 2.94**) sin calibración con datos del equipo, mientras que la
+línea base emplea la productividad de la cátedra (**12,8 PFA/PM**). Son
+referencias con supuestos distintos.
+
 ## Validación y casos límite
 
 El motor normaliza entradas no finitas, valores negativos y ratings fuera de
