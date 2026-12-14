@@ -1,0 +1,14 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import DesktopShell from '../components/DesktopShell.astro';
+import CocomoApp from '../components/islands/CocomoApp.svelte';
+---
+
+<BaseLayout
+  title="COCOMO II Workbench '95"
+  description="Simulador COCOMO II.2000 Post-Architecture en español: tamaño, reutilización, factores de escala, multiplicadores y resultados por fase."
+>
+  <DesktopShell>
+    <CocomoApp client:load />
+  </DesktopShell>
+</BaseLayout>

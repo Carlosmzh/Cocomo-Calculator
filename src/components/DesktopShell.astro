@@ -1,0 +1,124 @@
+---
+const appIcon = `
+  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" shape-rendering="crispEdges">
+    <rect x="1" y="2" width="14" height="12" fill="#c0c0c0" stroke="#000" />
+    <rect x="2" y="3" width="12" height="3" fill="#000080" />
+    <rect x="3" y="7" width="8" height="1" fill="#808080" />
+    <rect x="3" y="9" width="6" height="1" fill="#808080" />
+  </svg>
+`;
+---
+
+<div class="desktop-shell">
+  <div class="desktop-icons" aria-hidden="true">
+    <div class="desktop-icon">
+      <svg viewBox="0 0 32 32" shape-rendering="crispEdges">
+        <rect x="2" y="4" width="28" height="19" fill="#c0c0c0" stroke="#000" />
+        <rect x="3" y="5" width="26" height="17" fill="#008080" />
+        <rect x="5" y="7" width="22" height="13" fill="#000080" />
+        <rect x="7" y="9" width="12" height="1" fill="#ffffff" />
+        <rect x="7" y="11" width="8" height="1" fill="#c0c0c0" />
+        <rect x="7" y="13" width="10" height="1" fill="#c0c0c0" />
+        <rect x="11" y="23" width="10" height="3" fill="#c0c0c0" stroke="#000" />
+        <rect x="7" y="26" width="18" height="2" fill="#808080" stroke="#000" />
+      </svg>
+      <span>Mi PC</span>
+    </div>
+
+    <div class="desktop-icon">
+      <svg viewBox="0 0 32 32" shape-rendering="crispEdges">
+        <rect x="3" y="3" width="26" height="26" fill="#c0c0c0" stroke="#000" />
+        <rect x="4" y="4" width="24" height="5" fill="#000080" />
+        <rect x="6" y="6" width="2" height="1" fill="#ffffff" />
+        <rect x="5" y="12" width="22" height="1" fill="#808080" />
+        <rect x="5" y="15" width="18" height="1" fill="#808080" />
+        <rect x="5" y="18" width="20" height="1" fill="#808080" />
+        <rect x="5" y="23" width="9" height="3" fill="#000080" />
+        <rect x="16" y="23" width="9" height="3" fill="#008080" />
+      </svg>
+      <span>COCOMO II</span>
+    </div>
+
+    <div class="desktop-icon">
+      <svg viewBox="0 0 32 32" shape-rendering="crispEdges">
+        <rect x="3" y="3" width="26" height="26" fill="#c0c0c0" stroke="#000" />
+        <rect x="4" y="4" width="24" height="5" fill="#000080" />
+        <rect x="6" y="6" width="2" height="1" fill="#ffffff" />
+        <rect x="6" y="12" width="20" height="13" fill="#ffffff" stroke="#808080" />
+        <rect x="8" y="21" width="3" height="3" fill="#000080" />
+        <rect x="12" y="18" width="3" height="6" fill="#008080" />
+        <rect x="16" y="15" width="3" height="9" fill="#808080" />
+        <rect x="20" y="19" width="3" height="5" fill="#000080" />
+        <rect x="8" y="24" width="15" height="1" fill="#000" />
+      </svg>
+      <span>Gráficos</span>
+    </div>
+
+    <div class="desktop-icon">
+      <svg viewBox="0 0 32 32" shape-rendering="crispEdges">
+        <rect x="7" y="3" width="18" height="26" fill="#ffffff" stroke="#000" />
+        <rect x="9" y="5" width="14" height="2" fill="#c0c0c0" />
+        <rect x="10" y="9" width="12" height="1" fill="#808080" />
+        <rect x="10" y="12" width="10" height="1" fill="#808080" />
+        <rect x="10" y="15" width="12" height="1" fill="#808080" />
+        <circle cx="16" cy="22" r="4" fill="#000080" />
+        <rect x="15" y="20" width="2" height="1" fill="#ffffff" />
+        <rect x="15" y="22" width="2" height="4" fill="#ffffff" />
+      </svg>
+      <span>Acerca de</span>
+    </div>
+  </div>
+
+  <main class="desktop-workspace">
+    <div class="app-window window" aria-label="Ventana principal de COCOMO II Workbench '95">
+      <div class="title-bar">
+        <div class="window-title">
+          <Fragment set:html={appIcon} />
+          <span class="window-title-text">COCOMO II Workbench '95</span>
+        </div>
+      </div>
+      <div class="window-body">
+        <slot />
+      </div>
+    </div>
+  </main>
+
+  <div class="taskbar" aria-label="Barra de tareas">
+    <span class="taskbar-start" aria-hidden="true">
+      <span class="start-logo"><i></i><i></i><i></i><i></i></span>
+      Inicio
+    </span>
+    <span class="taskbar-app" title="COCOMO II Workbench '95">
+      <Fragment set:html={appIcon} />
+      <span>COCOMO II Workbench '95</span>
+    </span>
+    <span class="taskbar-spacer"></span>
+    <time id="taskbar-clock" class="taskbar-clock">--:--</time>
+  </div>
+</div>
+
+<script is:inline>
+  (() => {
+    const clock = document.getElementById('taskbar-clock');
+    if (!clock) return;
+
+    const timeFormat = new Intl.DateTimeFormat('es-MX', {
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+    const titleFormat = new Intl.DateTimeFormat('es-MX', {
+      dateStyle: 'full',
+      timeStyle: 'short',
+    });
+
+    const updateClock = () => {
+      const now = new Date();
+      clock.textContent = timeFormat.format(now);
+      clock.setAttribute('datetime', now.toISOString());
+      clock.title = titleFormat.format(now);
+    };
+
+    updateClock();
+    window.setInterval(updateClock, 1000);
+  })();
+</script>

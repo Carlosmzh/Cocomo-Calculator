@@ -1,0 +1,31 @@
+---
+import '98.css/dist/98.css';
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title = "COCOMO II Workbench '95",
+  description = 'Simulador local de estimación COCOMO II.2000 Post-Architecture con interfaz retro Windows 95/98.',
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="generator" content={Astro.generator} />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#008080" />
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{title}</title>
+  </head>
+  <body class="retro-desktop">
+    <slot />
+  </body>
+</html>
