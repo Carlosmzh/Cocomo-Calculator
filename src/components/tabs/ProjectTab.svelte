@@ -108,4 +108,18 @@
       </p>
     </div>
   </Section>
+
+  <Section
+    title="Notas del proyecto"
+    description="Supuestos o contexto en texto Markdown; se guardan dentro del archivo .cocomo."
+  >
+    <label class="field-label" for="project-notes">Notas</label>
+    <textarea
+      id="project-notes"
+      bind:value={projectStore.notes}
+      rows="8"
+      maxlength="131072"
+      spellcheck="true"
+    ></textarea>
+  </Section>
 </div>
