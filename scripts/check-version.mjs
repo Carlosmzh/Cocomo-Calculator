@@ -22,7 +22,9 @@ if (packageJson.version !== cargoVersion) {
   process.exit(1);
 }
 
-const releaseTag = process.env.GITHUB_REF_NAME;
+const releaseTag = process.env.GITHUB_REF_TYPE === 'tag'
+  ? process.env.GITHUB_REF_NAME
+  : undefined;
 if (releaseTag && releaseTag !== `v${packageJson.version}`) {
   console.error(`Release tag ${releaseTag} does not match package version v${packageJson.version}.`);
   process.exit(1);
