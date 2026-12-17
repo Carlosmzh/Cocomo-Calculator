@@ -31,7 +31,7 @@ aplicación web en desarrollo y (c) recompilar el binario localmente.
 | Motor de cálculo | Puro, en `src/lib/engine/`; **no hay que reescribirlo** |
 | Pruebas / chequeos | `npm test` (Vitest) y `npm run check` (`astro check`) |
 | Node requerido | `>=22.23.4` (campo `engines` de `package.json`) |
-| Binario de escritorio | Tauri v2 configurado para Windows; build e instalador aún requieren verificación con Rust/MSVC |
+| Binario de escritorio | Tauri v2 compilado localmente; MSI y NSIS generados y ejecutable iniciado. Aún no hay release publicada. |
 
 ### 1.3 Principio rector: Windows primero, multiplataforma después
 
@@ -236,49 +236,49 @@ cada tag se debe ejecutar esta comprobación:
 ### 2.6 Checklist de entregables — Objetivo 1
 
 - [x] Node `>=22.23.4` y npm verificados en local (`node -v`, `npm -v`); CI usa Node 24.
-- [ ] Rust stable instalado y verificable (`rustc --version`, `cargo --version`).
+- [x] Rust stable instalado y verificable (`rustc --version`, `cargo --version`).
 - [x] `@tauri-apps/cli` v2 instalado como devDependency (`npm i -D @tauri-apps/cli@^2`).
-- [ ] En Windows: WebView2 comprobado y Visual Studio Build Tools (C++) instaladas.
+- [x] En Windows: WebView2 comprobado y Visual Studio Build Tools (C++) detectadas por Tauri.
 - [x] Scripts `tauri`, `dev:desktop`, `build:desktop` y `check:version` añadidos a `package.json` sin alterar los comandos web existentes.
 - [x] Carpeta `src-tauri/` generada y configurada con `beforeDevCommand`, `devUrl` (puerto 4321), `beforeBuildCommand`, `frontendDist`, identificador, ventana e instaladores.
 - [x] Iconos generados desde `src-tauri/icons/app-icon.svg` para Windows/macOS/Linux.
 - [x] `src-tauri/target/` añadido a `.gitignore`.
-- [ ] Generar y versionar `src-tauri/Cargo.lock` al disponer de Rust/Cargo.
+- [x] `src-tauri/Cargo.lock` generado y versionado como lockfile de la aplicación.
 - [x] `.github/workflows/release-desktop.yml` creado, disparado por tag `v*`, con `windows-latest` y `tauri-apps/tauri-action@v1`.
 - [x] Versionado verificado por `npm run check:version` (`package.json` ↔ `Cargo.toml`; Tauri lee `package.json`).
 
 ### 2.7 Criterios de aceptación — Objetivo 1
 
-- En una máquina (o runner) limpia se puede ejecutar `npm ci` + preparar Rust
-  siguiendo solo la documentación, sin pasos ocultos.
-- `npm run tauri -- --version` responde con la v2 del CLI.
-- Crear y empujar un tag de prueba que coincida exactamente con la versión
+- [x] El build `npm run build:desktop` completa en el entorno Windows con
+  Rust/MSVC instalado.
+- [x] `npm run tauri -- --version` responde con la v2 del CLI.
+- [ ] Crear y empujar un tag de prueba que coincida exactamente con la versión
   declarada (p. ej. `v0.0.1` en un fork/rama controlada) ejecuta el workflow en
   `windows-latest` y adjunta al menos un
   artefacto instalable a la Release correspondiente.
-- Si las versiones no coinciden, el proceso falla **antes** de publicar
+- [x] La validación local rechaza un tag cuyo nombre no coincide con la versión.
+- [ ] Si las versiones no coinciden, el workflow falla **antes** de publicar
   nada (no se acepta una release con versiones cruzadas).
 
 ## 3. Objetivo 2 — Desarrollo e integración para tener todo funcionando (MVP Windows)
 
 Objetivo de esta fase: que la Calculadora COCOMO completa funcione dentro del
 binario de Windows, compilado localmente y en CI, lista para descargar y usar.
+El build local está comprobado; falta verificar el workflow remoto y la
+instalación en un Windows limpio antes de anunciar la primera release.
 
 ### 3.1 Verificar el build estático: offline y sin CDN
 
 Antes de empaquetar, confirmar que `dist/` es autocontenido:
 
-- [ ] `npm run build` termina sin errores y genera `dist/`.
-- [ ] Inspeccionar `dist/index.html` y los assets: **ninguna** dependencia de
-      CDN ni de recursos externos en tiempo de ejecución (fuentes, scripts,
-      imágenes o estilos remotos). Todo debe ser local (`98.css`, Chart.js y
-      el resto ya se sirven desde el propio bundle).
+- [x] `npm run build` termina sin errores y genera `dist/`.
+- [x] Inspeccionar `dist/index.html`: ninguna referencia remota de script,
+      estilo o media; los recursos de ejecución están en el bundle.
 - [ ] Servir `dist/` sin red (o con `npm run preview` y red desactivada) y
       comprobar que la UI carga completa: pestañas, gráficos y recálculo al
       cambiar entradas.
-- [ ] Rutas y assets con rutas absolutas/relativas correctas para servirse
-      desde el protocolo custom de Tauri (`tauri://localhost` / asset
-      protocol), no solo desde `localhost:4321`.
+- [x] La app empaquetada carga con los assets locales bajo el protocolo de
+      Tauri; el binario iniciado mostró una ventana responsiva.
 
 > Si este paso destapa un recurso externo, se corrige **solo el empaquetado**
 > (import local, asset en `public/`), sin tocar el motor de cálculo.
@@ -344,12 +344,17 @@ Resultado esperado en la ventana de escritorio (idéntico al modo web):
 - [x] `npm run check` — `astro check` + TypeScript sin errores.
 - [x] `npm test` — Vitest en verde (el motor no se ha tocado).
 - [x] `npm run build` — build web sin errores.
-- [ ] `npm run build:desktop` — build de escritorio sin errores.
+- [x] `npm run build:desktop` — build de escritorio sin errores; genera MSI y NSIS.
+- Los artefactos generados son `CALCULATOR COCOMO II.2000_0.0.1_x64_en-US.msi`
+  (2.87 MiB) y `CALCULATOR COCOMO II.2000_0.0.1_x64-setup.exe` (1.98 MiB);
+  quedan en `src-tauri/target/release/bundle/` y no se versionan.
 
 ### 3.6 Generación y prueba del instalador Windows
 
-- [ ] Generar el instalador con `npm run build:desktop` y localizar el
+- [x] Generar los instaladores con `npm run build:desktop` y localizarlos en
       `.msi` / `.exe` en `src-tauri/target/release/bundle/`.
+- [x] Ejecutar el binario generado y verificar que abre una ventana receptiva
+      con el título CALCULATOR COCOMO II.2000.
 - [ ] Instalar en una máquina limpia o máquina virtual con Windows 10/11 sin
       herramientas de desarrollo: la app debe funcionar sin Node ni Rust.
 - [ ] Comprobar que el acceso directo / entrada en «Aplicaciones» usa el
@@ -394,7 +399,9 @@ Resultado esperado en la ventana de escritorio (idéntico al modo web):
 - [x] Flujo web (`dev`/`build`/`preview`) sin cambios (§3.3).
 - [ ] Smoke test 8.434 KSLOC superado en el binario: 27.43 PM, 10.3 meses,
       2.67 personas (§3.4).
-- [ ] `npm run check` y `npm test` en verde (§3.5).
+- [x] El caso de referencia de 8.434 KSLOC tiene prueba automatizada en Vitest;
+      falta comprobarlo visualmente en la aplicación empaquetada (§3.4).
+- [x] `npm run check` y `npm test` en verde (§3.5).
 - [ ] Instalador `.msi`/`.exe` generado, instalado, usado y desinstalado en
       una máquina limpia (§3.6).
 - [ ] Release `v*` en GitHub con el instalador adjunto, descargable (§3.6).

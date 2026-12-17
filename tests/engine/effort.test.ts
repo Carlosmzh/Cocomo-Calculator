@@ -36,6 +36,26 @@ describe('esfuerzo: proyecto nominal de 10 KSLOC', () => {
   });
 });
 
+describe('esfuerzo: caso de referencia de 8.434 KSLOC', () => {
+  it('reproduce el esfuerzo, cronograma y personal promedio documentados', () => {
+    const project = createDefaultProject();
+    project.newKsloc = 8.434;
+    project.scaleFactors.FLEX = 'H';
+    project.scaleFactors.RESL = 'H';
+    project.scaleFactors.TEAM = 'H';
+    project.costDrivers.RELY = 'H';
+    project.costDrivers.RUSE = 'H';
+    project.costDrivers.LTEX = 'H';
+    project.costDrivers.TOOL = 'H';
+
+    const result = calculateProject(project);
+
+    expect(result.totalEffortPM).toBeCloseTo(27.43, 2);
+    expect(result.scheduleMonths).toBeCloseTo(10.3, 1);
+    expect(result.averageStaff).toBeCloseTo(2.67, 2);
+  });
+});
+
 describe('esfuerzo: SCED', () => {
   it('aplica 1.43 a PM, 75% a TDEV y excluye SCED de EAF', () => {
     const nominal = calculateProject(nominal10());

@@ -59,7 +59,8 @@ La CI ejecuta comprobaciones, pruebas y build web en pull requests y cambios a
 1. Integra los cambios aprobados y actualiza la versión en `package.json` y
    `src-tauri/Cargo.toml` siguiendo SemVer.
 2. Actualiza `CHANGELOG.md` y confirma que CI pasa.
-3. Crea y publica el tag correspondiente, por ejemplo `v0.1.0`.
+3. Crea y publica el tag que corresponda exactamente a la versión, por ejemplo
+   `v0.0.1` para la versión configurada actualmente.
 4. El workflow `Release Desktop` valida el proyecto y publica los instaladores
    NSIS (`.exe`) y MSI en la GitHub Release asociada.
 
