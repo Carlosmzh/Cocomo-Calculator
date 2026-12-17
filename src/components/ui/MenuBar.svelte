@@ -1,8 +1,16 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import { isTauri } from '@tauri-apps/api/core';
+  import { getCurrentWebview } from '@tauri-apps/api/webview';
   import { TABS, projectStore } from '../../lib/state/project.svelte';
 
   type MenuKey = 'archivo' | 'ver' | 'calculo' | 'ayuda';
+
+  const ZOOM_MIN = 50;
+  const ZOOM_MAX = 200;
+  const ZOOM_STEP = 10;
+  const ZOOM_STORAGE_KEY = 'cocomo-calculator.zoom';
+  const WHEEL_ZOOM_THRESHOLD = 80;
 
   interface Props {
     onabout: () => void;
@@ -20,6 +28,21 @@
 
   let open = $state<MenuKey | null>(null);
   let menuBar = $state<HTMLElement>();
+  let desktopZoom = $state(false);
+  let zoomPercent = $state(100);
+  let zoomError = $state(false);
+  let appliedZoomPercent = 100;
+  let zoomQueue = Promise.resolve();
+  let wheelDelta = 0;
+
+  onMount(() => {
+    desktopZoom = isTauri();
+    if (!desktopZoom) return;
+
+    window.addEventListener('wheel', onWindowWheel, { passive: false });
+    void restoreZoom().catch(reportZoomError);
+    return () => window.removeEventListener('wheel', onWindowWheel);
+  });
 
   function closeMenu(): void {
     open = null;
@@ -106,10 +129,106 @@
     }
   }
 
+  function applyZoom(percent: number): Promise<void> {
+    const nextZoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, percent));
+    zoomPercent = nextZoom;
+    zoomQueue = zoomQueue.then(async () => {
+      try {
+        await getCurrentWebview().setZoom(nextZoom / 100);
+        appliedZoomPercent = nextZoom;
+        localStorage.setItem(ZOOM_STORAGE_KEY, String(nextZoom));
+        zoomError = false;
+      } catch (error) {
+        if (zoomPercent === nextZoom) zoomPercent = appliedZoomPercent;
+        reportZoomError(error);
+      }
+    });
+    return zoomQueue;
+  }
+
+  async function restoreZoom(): Promise<void> {
+    const storedZoom = localStorage.getItem(ZOOM_STORAGE_KEY);
+    if (storedZoom === null) return;
+
+    const savedZoom = Number(storedZoom);
+    if (!Number.isInteger(savedZoom) || savedZoom < ZOOM_MIN || savedZoom > ZOOM_MAX) {
+      localStorage.removeItem(ZOOM_STORAGE_KEY);
+      return;
+    }
+
+    await applyZoom(savedZoom);
+  }
+
+  function reportZoomError(error: unknown): void {
+    console.error('No se pudo cambiar el zoom de la ventana.', error);
+    zoomError = true;
+  }
+
+  function changeZoom(percent: number): void {
+    closeMenu();
+    void applyZoom(percent).catch(reportZoomError);
+  }
+
   function onWindowKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape' && open) {
       closeMenu();
     }
+
+    if (!desktopZoom || !event.ctrlKey || event.altKey || event.metaKey) return;
+
+    if (event.key === '0' || event.code === 'Numpad0') {
+      event.preventDefault();
+      changeZoom(100);
+    } else if (
+      event.key === '+' ||
+      event.key === '=' ||
+      event.code === 'NumpadAdd'
+    ) {
+      event.preventDefault();
+      changeZoom(zoomPercent + ZOOM_STEP);
+    } else if (
+      event.key === '-' ||
+      event.key === '_' ||
+      event.code === 'NumpadSubtract'
+    ) {
+      event.preventDefault();
+      changeZoom(zoomPercent - ZOOM_STEP);
+    }
+  }
+
+  function onWindowWheel(event: WheelEvent): void {
+    if (!desktopZoom || !event.ctrlKey || event.altKey || event.metaKey) {
+      wheelDelta = 0;
+      return;
+    }
+
+    event.preventDefault();
+
+    const deltaY =
+      event.deltaY *
+      (event.deltaMode === WheelEvent.DOM_DELTA_LINE
+        ? 16
+        : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+          ? window.innerHeight
+          : 1);
+
+    if (deltaY === 0) return;
+    if (Math.sign(deltaY) !== Math.sign(wheelDelta)) wheelDelta = 0;
+    wheelDelta += deltaY;
+
+    const accumulatedDelta = Math.abs(wheelDelta);
+    if (accumulatedDelta < WHEEL_ZOOM_THRESHOLD) return;
+
+    const steps = Math.max(1, Math.floor(accumulatedDelta / WHEEL_ZOOM_THRESHOLD));
+    const direction = wheelDelta < 0 ? 1 : -1;
+    wheelDelta = 0;
+    changeZoom(zoomPercent + direction * ZOOM_STEP * steps);
+  }
+
+  function stepZoom(direction: -1 | 1): void {
+    const nextZoom = zoomPercent + direction * ZOOM_STEP;
+    if (nextZoom < ZOOM_MIN || nextZoom > ZOOM_MAX) return;
+    changeZoom(nextZoom);
   }
 
   function onWindowPointerDown(event: PointerEvent): void {
@@ -255,4 +374,38 @@
       </div>
     {/if}
   </div>
+
+  {#if desktopZoom}
+    <div class="zoom-controls" role="group" aria-label="Controles de zoom">
+      <button
+        type="button"
+        class="zoom-control"
+        aria-label="Disminuir zoom"
+        aria-keyshortcuts="Control+Minus"
+        aria-disabled={zoomPercent <= ZOOM_MIN}
+        title="Disminuir zoom (Ctrl -)"
+        onclick={() => stepZoom(-1)}
+      >−</button>
+      <button
+        type="button"
+        class="zoom-control zoom-value"
+        aria-label={`Restablecer zoom al 100 %. Nivel actual: ${zoomPercent} %`}
+        aria-keyshortcuts="Control+0"
+        title="Restablecer zoom (Ctrl 0)"
+        onclick={() => changeZoom(100)}
+      >{zoomPercent}%</button>
+      <button
+        type="button"
+        class="zoom-control"
+        aria-label="Aumentar zoom"
+        aria-keyshortcuts="Control+Plus"
+        aria-disabled={zoomPercent >= ZOOM_MAX}
+        title="Aumentar zoom (Ctrl +)"
+        onclick={() => stepZoom(1)}
+      >+</button>
+      {#if zoomError}
+        <span class="zoom-error" role="status">Error de zoom</span>
+      {/if}
+    </div>
+  {/if}
 </nav>
