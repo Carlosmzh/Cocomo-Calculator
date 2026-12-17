@@ -50,11 +50,11 @@ La arquitectura es deliberadamente simple y local-first:
 - Motor determinista, tipado y fácil de probar de forma aislada.
 - Build reproducible y cadena Tauri mínima.
 - Documentación interna abundante y workflows de release ya operativos.
-- CSP explícita y permisos Tauri reducidos a `core:default`.
+- CSP explícita y permisos Tauri mínimos: `core:default` más el permiso específico para cambiar el zoom del WebView.
 
 **Limitaciones principales:**
 
-- No hay persistencia, importación ni exportación: el estado se pierde al recargar.
+- No se persiste el estado del proyecto ni hay importación/exportación; solo se guarda la preferencia de zoom de escritorio.
 - El motor normaliza varias entradas de forma silenciosa (por ejemplo, `AA`) y solo emite `warning`, nunca `error`.
 - El caso de traducción automática con tamaño nominal cero reporta esfuerzo cero.
 - Los instaladores no están firmados, no hay updater ni verificación de instalación limpia.
@@ -178,6 +178,7 @@ No hay servidor de aplicación, funciones serverless, contenedores ni infraestru
 | Tecnología | Versión | Propósito |
 |---|---|---|
 | **Tauri** | `2.13.1` | Ventana nativa, WebView2, empaquetado. |
+| **@tauri-apps/api** | `^2.13.0` | Control del zoom nativo del WebView en escritorio. |
 | **tauri-build** | `2.8.1` | Script de build del crate. |
 | **WebView2** | Runtime del sistema | Motor de renderizado en Windows. |
 
@@ -197,6 +198,7 @@ No hay servidor de aplicación, funciones serverless, contenedores ni infraestru
 ```json
 {
   "@astrojs/svelte": "^9.1.7",
+  "@tauri-apps/api": "^2.13.0",
   "98.css": "^0.1.21",
   "astro": "^7.5.1",
   "chart.js": "^4.6.3",
@@ -329,7 +331,7 @@ Cocomo-Calculator/
 │       └── global.css
 ├── src-tauri/
 │   ├── capabilities/
-│   │   └── default.json            # Permisos: core:default
+│   │   └── default.json            # Permisos: core:default + zoom del WebView
 │   ├── icons/                      # Iconos de app y bundle
 │   ├── src/
 │   │   ├── lib.rs                  # Builder Tauri sin plugins ni comandos
@@ -501,7 +503,7 @@ La barra de estado muestra “Listo”, “COCOMO II.2000 · Post-Architecture�
 
 | Componente | Rol | Entradas / consumo |
 |---|---|---|
-| `MenuBar` | Menús Archivo, Ver, Cálculo, Ayuda; navegación por teclado | `onabout`; `projectStore.resetProject`, `resetNominal`, `setTab` |
+| `MenuBar` | Menús Archivo, Ver, Cálculo, Ayuda; navegación por teclado; controles visibles de zoom nativo en escritorio (50–200%, pasos de 10%, persistido localmente) | `onabout`; `projectStore.resetProject`, `resetNominal`, `setTab`; API Tauri Webview |
 | `TabBar` | Pestañas con `role="tablist"`, roving tabindex y flechas | `TABS`, `projectStore.setTab` |
 | `AboutDialog` | `<dialog>` nativo con información y constantes | `open` bindable; constantes hardcodeadas |
 | `Section` | `fieldset`/`legend` con título y descripción | `title`, `description?`, `children: Snippet` |
@@ -646,7 +648,7 @@ export const projectStore = new ProjectStore();
 - `result` es un `$derived` memoizado; se recalcula de forma síncrona cuando cambia una dependencia.
 - Los componentes consumen `projectStore.result` mediante `$derived`, por lo que comparten el mismo cálculo memoizado.
 - `resetNominal()` reemplaza sub-objetos completos (`reuse`, `scaleFactors`, `costDrivers`); cualquier referencia capturada a esos objetos quedaría obsoleta.
-- No hay `$effect` de autosave ni de persistencia.
+- No hay `$effect` de autosave ni de persistencia del proyecto.
 
 #### 5.5.5 Persistencia
 
@@ -659,7 +661,7 @@ No existe:
 - Esquema versionado ni migraciones.
 - Serialización de `ProjectInput`.
 
-El estado se pierde al recargar o cerrar la aplicación. `AboutDialog` declara explícitamente “Sin exportación, impresión, persistencia”.
+El estado del proyecto se pierde al recargar o cerrar la aplicación; la preferencia de zoom de escritorio sí se conserva. `AboutDialog` declara explícitamente “Sin exportación, impresión, persistencia”.
 
 #### 5.5.6 Resets
 
@@ -996,7 +998,8 @@ Observaciones:
 - `src-tauri/src/lib.rs`: `tauri::Builder::default().run(generate_context!())`; sin plugins ni comandos.
 - `src-tauri/build.rs`: `tauri_build::build()`.
 - `src-tauri/Cargo.toml`: paquete `calculator-cocomo-ii`, librería `calculator_cocomo_ii_lib`, edición 2024, Rust 1.92, Tauri 2.13.1, tauri-build 2.8.1.
-- `src-tauri/capabilities/default.json`: capability `default` para la ventana `main`, solo `core:default`.
+- `src-tauri/capabilities/default.json`: capability `default` para la ventana `main`, `core:default` y `core:webview:allow-set-webview-zoom`.
+- El zoom se controla con `getCurrentWebview().setZoom()`, controles en la barra de menús, `Ctrl +`, `Ctrl -`, `Ctrl 0` y `Ctrl + rueda`; se conserva en `localStorage`.
 - `src-tauri/tauri.conf.json`:
   - `productName`: `CALCULATOR COCOMO II.2000`.
   - `version`: `../package.json`.
@@ -1548,7 +1551,7 @@ No hay ramas configuradas. Para operar el pipeline tal como está diseñado:
 Fortalezas:
 
 - CSP explícita.
-- Permisos Tauri mínimos (`core:default`).
+- Permisos Tauri mínimos (`core:default` y permiso específico para el zoom del WebView).
 - Sin secretos en el repositorio.
 - Sin backend ni red en runtime.
 - `GITHUB_TOKEN` con permisos limitados por workflow.
@@ -1602,7 +1605,7 @@ Debilidades:
 | Protección de ramas | No verificable | No configurada en el checkout |
 | Retención de artefactos | No configurada explícitamente | Por defecto de GitHub |
 | Observabilidad | Ninguna | Ausente |
-| Backup / DR | No aplica (sin datos persistidos) | No aplica |
+| Backup / DR | No aplica (sin datos de proyecto persistidos) | No aplica |
 
 ### 10.2 Matriz de entornos
 
@@ -1727,7 +1730,7 @@ No hay configuración de cobertura ni umbrales. Los tests cubren el motor, pero 
 
 | ID | Área | Severidad | Descripción | Impacto | Mitigación sugerida |
 |---|---|---|---|---|---|
-| R1 | Estado | Alta | Sin persistencia, import/export ni esquema versionado. | Pérdida de datos al recargar. | Persistencia con `schemaVersion` y migraciones. |
+| R1 | Estado | Alta | Sin persistencia del estado del proyecto, import/export ni esquema versionado. | Pérdida de datos al recargar. | Persistencia con `schemaVersion` y migraciones. |
 | R2 | Motor | Alta | `AA` se redondea en silencio. | Resultados importados cambian sin trazabilidad. | Warning con valor original y elegido. |
 | R3 | Motor | Alta | `PM_Auto` se anula si `Size <= 0`. | Proyecto solo de traducción automática reporta esfuerzo 0. | Sumar `PM_Auto` y definir TDEV con la especificación. |
 | R4 | Motor | Media | `IM` y `REVL` se limitan a 0–100. | Divergencia con la especificación. | Aceptar >100 o documentar el límite. |
