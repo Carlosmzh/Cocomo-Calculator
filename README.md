@@ -47,11 +47,32 @@ COCOMO II.2000. Incluye:
   del EAF.
 - Esfuerzo, cronograma, personal promedio, horas, costo y distribuciones por
   fases y actividades.
+- Importación y exportación local de proyectos `.cocomo`; al abrirlos, el
+  resultado se recalcula desde las entradas guardadas.
+- Gráficos de esfuerzo y cronograma por fase, esfuerzo por actividad y personal
+  promedio por fase.
 
 No implementa los perfiles Early Design o Applications Composition, estimación
 de mantenimiento, agregación de varios módulos con perfiles de drivers
 independientes ni distribución de cascada. El desglose de fases es la
 distribución IECT indicada en este documento.
+
+### Proyectos portables y gráficos
+
+Los proyectos se guardan como archivos `.cocomo`, que son archivos ZIP con el
+tipo MIME `application/vnd.cocomo-calculator.project+zip`. Incluyen un
+`manifest.json` versionado con metadatos y SHA-256 de los archivos de contenido,
+un `project.json` con las entradas del modelo y, si hay notas, un `notes.md`.
+No guardan resultados autoritativos: al importar, la aplicación valida el
+paquete y vuelve a calcular a partir de `project.json`. La aplicación no
+recupera automáticamente el último proyecto al iniciar.
+
+Los gráficos presentan el esfuerzo por fase, los meses por fase, el personal
+promedio por fase y el esfuerzo de actividades desglosado por fase. Los
+porcentajes IECT se muestran tal como los calcula el modelo: suman 118 % del
+esfuerzo y 125 % del cronograma, por lo que no se representan como un pastel ni
+se normalizan. El personal es un promedio por fase, no un perfil mensual
+Rayleigh; tampoco son gráficos de sensibilidad ni de probabilidad.
 
 ## Cómo funciona la estimación
 
