@@ -39,12 +39,12 @@
   onclick={onDialogClick}
 >
   <div class="title-bar">
-    <span class="title-bar-text" id="about-title">Acerca de COCOMO II Workbench '95</span>
+    <span class="title-bar-text" id="about-title">Acerca de CALCULATOR COCOMO II.2000</span>
     <button type="button" class="dialog-close" aria-label="Cerrar" onclick={close}>X</button>
   </div>
 
   <div class="window-body" id="about-body">
-    <h2>COCOMO II Workbench '95</h2>
+    <h2>CALCULATOR COCOMO II.2000</h2>
     <p class="about-lead">
       Simulador local de estimación COCOMO II.2000 en su modelo <strong>Post-Architecture</strong>,
       con cálculo en vivo de tamaño, esfuerzo, cronograma, personal y costo.

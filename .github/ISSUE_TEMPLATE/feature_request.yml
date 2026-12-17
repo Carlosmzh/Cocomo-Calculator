@@ -1,0 +1,20 @@
+name: Solicitar una mejora
+description: Proponer una mejora para el simulador o su documentación.
+title: "[Mejora]: "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Necesidad
+      description: ¿Qué problema o necesidad resolvería esta mejora?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Propuesta
+      description: Describe el comportamiento que esperas.
+    validations:
+      required: true

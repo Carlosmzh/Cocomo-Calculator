@@ -1,4 +1,26 @@
-# Simulador COCOMO II.2000
+# CALCULATOR COCOMO II.2000
+
+[![CI](https://github.com/Carlosmzh/Cocomo-Calculator/actions/workflows/ci.yml/badge.svg)](https://github.com/Carlosmzh/Cocomo-Calculator/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+## Descargar y ejecutar
+
+La aplicación de escritorio para Windows se publica en
+[GitHub Releases](https://github.com/Carlosmzh/Cocomo-Calculator/releases/latest).
+Descarga el instalador `.exe` (NSIS) o `.msi`. Si todavía no hay una release,
+puedes obtener el código desde **Code → Download ZIP** o clonando el
+repositorio; las instrucciones para compilar están en
+[docs/BUILDING.md](docs/BUILDING.md).
+
+Los instaladores todavía no están firmados. Si Windows muestra una advertencia
+de SmartScreen, verifica que descargaste el archivo desde esta página oficial
+de Releases antes de elegir **Más información → Ejecutar de todas formas**.
+La aplicación funciona sin conexión una vez instalada; instalar WebView2 puede
+requerir conexión si el runtime no está presente. WebView2 también se puede
+instalar desde el [sitio oficial de Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/).
+
+Para contribuir o ejecutar la versión web, consulta [Desarrollo](#desarrollo)
+y [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Aplicación web de estimación de esfuerzo, duración, personal y costo basada en
 COCOMO II.2000, modelo Post-Architecture. La interfaz permite configurar el
@@ -317,6 +339,9 @@ de la aplicación. Otros comandos disponibles:
 | `npm run check` | Ejecuta las comprobaciones de Astro y TypeScript. |
 | `npm run build` | Genera la versión de producción en `dist/`. |
 | `npm run preview` | Sirve localmente la compilación de producción. |
+| `npm run dev:desktop` | Abre la versión de escritorio en modo desarrollo (requiere Rust). |
+| `npm run build:desktop` | Genera los instaladores de Windows (requiere Rust y MSVC). |
+| `npm run check:version` | Verifica que las versiones de npm y Cargo coincidan. |
 
 ### Organización del código
 
@@ -345,3 +370,9 @@ y sus tablas es la referencia de las ecuaciones implementadas en la aplicación.
 
 Este proyecto se distribuye bajo la licencia MIT. Consulta el archivo
 [LICENSE](./LICENSE) para ver el texto completo.
+
+## Contribuir y reportar problemas
+
+Lee [CONTRIBUTING.md](CONTRIBUTING.md) antes de enviar cambios. Los problemas
+de seguridad deben reportarse de forma privada según [SECURITY.md](SECURITY.md);
+los cambios publicados se registran en [CHANGELOG.md](CHANGELOG.md).

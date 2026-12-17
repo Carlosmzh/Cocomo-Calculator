@@ -1,5 +1,5 @@
 {
-  "name": "zapping-zenith",
+  "name": "calculator-cocomo-ii",
   "type": "module",
   "version": "0.0.1",
   "engines": {
@@ -11,9 +11,13 @@
     "preview": "astro preview",
     "astro": "astro",
     "check": "astro check",
+    "check:version": "node scripts/check-version.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "postinstall": "patch-package"
+    "postinstall": "patch-package",
+    "tauri": "tauri",
+    "dev:desktop": "tauri dev",
+    "build:desktop": "tauri build"
   },
   "dependencies": {
     "@astrojs/svelte": "^9.1.7",
@@ -25,6 +29,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@tauri-apps/cli": "^2.13.1",
     "patch-package": "^8.0.1",
     "vitest": "^5.1.2"
   }
