@@ -7,6 +7,12 @@
   ],
   "permissions": [
     "core:default",
-    "core:webview:allow-set-webview-zoom"
+    "core:webview:allow-set-webview-zoom",
+    "dialog:allow-open",
+    "dialog:allow-save",
+    "dialog:allow-confirm",
+    "fs:allow-read-file",
+    "fs:allow-stat",
+    "fs:allow-write-file"
   ]
 }

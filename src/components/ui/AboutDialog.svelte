@@ -91,7 +91,7 @@
       <li>5 factores de escala, 16 generadores de costo en EAF y SCED separado.</li>
       <li>Reutilización AAF/AAM, traducción automática PM_Auto y volatilidad REVL.</li>
       <li>Fases Inicio, Elaboración, Construcción y Transición sobre la base LCO–IOC.</li>
-      <li>Sin exportación, impresión, persistencia ni comunicación con servidores.</li>
+      <li>Importación y exportación local de proyectos .cocomo, con gráficos derivados del cálculo.</li>
     </ul>
 
     <p class="about-footnote">

@@ -18,7 +18,22 @@
     TABS.find((tab) => tab.key === projectStore.activeTab)?.label ?? '',
   );
   const warnings = $derived(projectStore.result.warnings);
+  const fileMessage = $derived(
+    projectStore.fileError
+      ? projectStore.fileMessage
+      : projectStore.isDirty
+        ? 'Cambios sin guardar'
+        : projectStore.fileMessage || 'Listo',
+  );
+
+  function warnBeforeUnload(event: BeforeUnloadEvent): void {
+    if (!projectStore.isDirty) return;
+    event.preventDefault();
+    event.returnValue = '';
+  }
 </script>
+
+<svelte:window onbeforeunload={warnBeforeUnload} />
 
 <div class="app">
   <MenuBar onabout={() => (aboutOpen = true)} />
@@ -54,7 +69,13 @@
   </div>
 
   <div class="status-bar app-status">
-    <span class="status-bar-field">Listo</span>
+    <span
+      class="status-bar-field"
+      class:file-error={projectStore.fileError}
+      role={projectStore.fileError ? 'alert' : 'status'}
+    >
+      {fileMessage}
+    </span>
     <span class="status-bar-field status-meta">COCOMO II.2000 · Post-Architecture</span>
     <span class="status-bar-field">{activeTabLabel}</span>
     <span class="status-bar-field status-warnings" class:has-warnings={warnings.length > 0}>

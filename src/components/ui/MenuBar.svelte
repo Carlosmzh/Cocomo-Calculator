@@ -2,6 +2,19 @@
   import { onMount, tick } from 'svelte';
   import { isTauri } from '@tauri-apps/api/core';
   import { getCurrentWebview } from '@tauri-apps/api/webview';
+  import {
+    confirm as confirmDialog,
+    open as openDialog,
+    save as saveDialog,
+  } from '@tauri-apps/plugin-dialog';
+  import { readFile, stat, writeFile } from '@tauri-apps/plugin-fs';
+  import {
+    createProjectPackage,
+    PROJECT_FILE_EXTENSION,
+    PROJECT_MIME_TYPE,
+    MAX_PROJECT_ARCHIVE_BYTES,
+    readProjectPackage,
+  } from '../../lib/project-package';
   import { TABS, projectStore } from '../../lib/state/project.svelte';
 
   type MenuKey = 'archivo' | 'ver' | 'calculo' | 'ayuda';
@@ -28,6 +41,7 @@
 
   let open = $state<MenuKey | null>(null);
   let menuBar = $state<HTMLElement>();
+  let projectFileInput = $state<HTMLInputElement>();
   let desktopZoom = $state(false);
   let zoomPercent = $state(100);
   let zoomError = $state(false);
@@ -55,6 +69,140 @@
   function run(action: () => void): void {
     closeMenu();
     action();
+  }
+
+  async function runFileAction(action: () => Promise<void>): Promise<void> {
+    closeMenu();
+    projectStore.setFileMessage('', false);
+    try {
+      await action();
+    } catch (error) {
+      console.error('No se pudo completar la operación del proyecto.', error);
+      projectStore.setFileMessage(
+        error instanceof Error ? error.message : 'Ocurrió un error inesperado al gestionar el proyecto.',
+        true,
+      );
+    }
+  }
+
+  async function canReplaceProject(): Promise<boolean> {
+    if (!projectStore.isDirty) return true;
+    const message = 'Hay cambios sin guardar. ¿Deseas descartarlos?';
+    return isTauri()
+      ? confirmDialog(message, { title: 'Cambios sin guardar', kind: 'warning' })
+      : window.confirm(message);
+  }
+
+  async function openProject(): Promise<void> {
+    if (!(await canReplaceProject())) return;
+
+    if (!isTauri()) {
+      projectFileInput?.click();
+      return;
+    }
+
+    const path = await openDialog({
+      title: 'Abrir proyecto COCOMO',
+      multiple: false,
+      filters: [{ name: 'Proyecto COCOMO', extensions: ['cocomo'] }],
+    });
+    if (!path) return;
+
+    const fileInfo = await stat(path);
+    if (!fileInfo.isFile || fileInfo.isSymlink) {
+      throw new Error('El elemento seleccionado no es un archivo de proyecto válido.');
+    }
+    if (fileInfo.size > MAX_PROJECT_ARCHIVE_BYTES) {
+      throw new Error('El archivo del proyecto supera el tamaño máximo de 5 MiB.');
+    }
+    const contents = await readProjectPackage(await readFile(path));
+    projectStore.loadProject(contents.project, contents.notes, contents.createdAt, path);
+    projectStore.setFileMessage(
+      contents.warnings.length > 0
+        ? `Proyecto abierto; revisa las ${contents.warnings.length} advertencias del modelo.`
+        : 'Proyecto abierto.',
+      false,
+    );
+  }
+
+  async function openBrowserProject(event: Event): Promise<void> {
+    const input = event.currentTarget;
+    if (!(input instanceof HTMLInputElement)) return;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    await runFileAction(async () => {
+      if (file.size > MAX_PROJECT_ARCHIVE_BYTES) {
+        throw new Error('El archivo del proyecto supera el tamaño máximo de 5 MiB.');
+      }
+      const contents = await readProjectPackage(new Uint8Array(await file.arrayBuffer()));
+      projectStore.loadProject(contents.project, contents.notes, contents.createdAt, null);
+      projectStore.setFileMessage(
+        contents.warnings.length > 0
+          ? `Proyecto abierto; revisa las ${contents.warnings.length} advertencias del modelo.`
+          : 'Proyecto abierto.',
+        false,
+      );
+    });
+    input.value = '';
+  }
+
+  function getSafeProjectFilename(): string {
+    const safeName = projectStore.project.name
+      .trim()
+      .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-')
+      .replace(/[. ]+$/g, '')
+      .slice(0, 100);
+    return `${safeName || 'proyecto-cocomo'}${PROJECT_FILE_EXTENSION}`;
+  }
+
+  function addProjectExtension(path: string): string {
+    return path.toLowerCase().endsWith(PROJECT_FILE_EXTENSION)
+      ? path
+      : `${path}${PROJECT_FILE_EXTENSION}`;
+  }
+
+  function downloadProject(bytes: Uint8Array): void {
+    const url = URL.createObjectURL(
+      new Blob([bytes], { type: PROJECT_MIME_TYPE }),
+    );
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = getSafeProjectFilename();
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
+  async function saveProject(saveAs: boolean): Promise<void> {
+    const bytes = await createProjectPackage(
+      projectStore.project,
+      projectStore.notes,
+      projectStore.createdAt,
+    );
+
+    if (!isTauri()) {
+      downloadProject(bytes);
+      projectStore.markSaved();
+      return;
+    }
+
+    let path = saveAs ? null : projectStore.currentFilePath;
+    if (!path) {
+      path = await saveDialog({
+        title: 'Guardar proyecto COCOMO',
+        defaultPath: getSafeProjectFilename(),
+        filters: [{ name: 'Proyecto COCOMO', extensions: ['cocomo'] }],
+      });
+    }
+    if (!path) return;
+
+    path = addProjectExtension(path);
+    await writeFile(path, bytes);
+    projectStore.markSaved(path);
+  }
+
+  async function createNewProject(): Promise<void> {
+    if (await canReplaceProject()) projectStore.resetProject();
   }
 
   async function openMenu(menu: MenuKey): Promise<void> {
@@ -266,9 +414,30 @@
         <button
           type="button"
           role="menuitem"
-          onclick={() => run(() => projectStore.resetProject())}
+          onclick={() => void runFileAction(createNewProject)}
         >
           Nuevo proyecto
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          onclick={() => void runFileAction(openProject)}
+        >
+          Abrir proyecto...
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          onclick={() => void runFileAction(() => saveProject(false))}
+        >
+          Guardar proyecto
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          onclick={() => void runFileAction(() => saveProject(true))}
+        >
+          Guardar como...
         </button>
       </div>
     {/if}
@@ -374,6 +543,15 @@
       </div>
     {/if}
   </div>
+
+  <input
+    bind:this={projectFileInput}
+    class="visually-hidden"
+    type="file"
+    accept=".cocomo,application/vnd.cocomo-calculator.project+zip"
+    aria-label="Seleccionar un proyecto COCOMO"
+    onchange={openBrowserProject}
+  />
 
   {#if desktopZoom}
     <div class="zoom-controls" role="group" aria-label="Controles de zoom">
