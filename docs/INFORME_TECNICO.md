@@ -2,13 +2,13 @@
 
 **Proyecto:** CALCULATOR COCOMO II.2000  
 **Versión analizada:** `0.0.1`  
-**Fecha del informe:** 16 de diciembre de 2026  
+**Fecha del informe:** 17 de diciembre de 2026<br>
 **Licencia:** MIT  
 **Repositorio declarado:** `https://github.com/Carlosmzh/Cocomo-Calculator`  
 **Identificador Tauri:** `io.github.carlosmzh.cocomo-calculator`  
 **Alcance:** código fuente, arquitectura, diseño del motor, configuración, build, CI/CD y releases.  
-**Método:** inspección estática de archivos y configuraciones. No se ejecutaron builds ni pruebas durante la elaboración de este informe.  
-**Estado del checkout:** no existe directorio `.git`; los workflows asumen GitHub y la rama `main`.
+**Método:** inspección del código y configuración del checkout, comparación del historial de Git de `bin` con `main` y ejecución de la suite Vitest. No se ejecutaron builds web ni de escritorio ni pruebas manuales de UI.<br>
+**Estado del checkout:** rama `bin`, versión `0.0.1`; cambios funcionales descritos en este informe comparados con `main`.
 
 ---
 
@@ -40,7 +40,9 @@ La arquitectura es deliberadamente simple y local-first:
 - **Astro** genera un documento estático y el “escritorio” visual.
 - Una única **isla Svelte 5** hidratada con `client:load` concentra toda la interacción.
 - Un **motor TypeScript puro**, sin DOM ni dependencias externas, implementa el modelo COCOMO II.
-- Un **singleton reactivo** (`ProjectStore`) mantiene el proyecto y deriva el resultado con `$derived`.
+- Un **singleton reactivo** (`ProjectStore`) mantiene el proyecto, notas y estado de guardado, y deriva el resultado con `$derived`.
+- Los proyectos se pueden importar y exportar como archivos portables `.cocomo`; el resultado se recalcula al abrirlos.
+- **Chart.js** presenta cuatro gráficos reactivos de fases y actividades.
 - El cálculo se ejecuta **en vivo** en el cliente, sin backend, base de datos, red ni telemetría.
 - **GitHub Actions** valida el frontend en PRs y publica instaladores MSI/NSIS al empujar un tag `v*`.
 
@@ -48,13 +50,14 @@ La arquitectura es deliberadamente simple y local-first:
 
 - Separación clara entre interfaz, estado y dominio.
 - Motor determinista, tipado y fácil de probar de forma aislada.
-- Build reproducible y cadena Tauri mínima.
+- Build web estático y empaquetado Tauri para Windows.
 - Documentación interna abundante y workflows de release ya operativos.
-- CSP explícita y permisos Tauri mínimos: `core:default` más el permiso específico para cambiar el zoom del WebView.
+- CSP explícita y permisos Tauri acotados a zoom, selección de archivos y lectura/escritura de proyectos.
 
 **Limitaciones principales:**
 
-- No se persiste el estado del proyecto ni hay importación/exportación; solo se guarda la preferencia de zoom de escritorio.
+- No hay guardado automático ni recuperación de sesión: los cambios deben guardarse explícitamente en un archivo `.cocomo`.
+- El formato de proyecto tiene versión de paquete y esquema, pero todavía no implementa migraciones entre versiones incompatibles.
 - El motor normaliza varias entradas de forma silenciosa (por ejemplo, `AA`) y solo emite `warning`, nunca `error`.
 - El caso de traducción automática con tamaño nominal cero reporta esfuerzo cero.
 - Los instaladores no están firmados, no hay updater ni verificación de instalación limpia.
@@ -77,7 +80,7 @@ La arquitectura es deliberadamente simple y local-first:
 | Astro | `^7.5.1` |
 | Svelte | `^5.61.0` |
 | Tauri | `2.13.1` |
-| Persistencia | Ninguna |
+| Persistencia | Archivos locales `.cocomo`; sin autosave ni recuperación de sesión |
 | Backend / API | Ninguno |
 | Base de datos | Ninguna |
 | Red en runtime | Ninguna |
@@ -114,6 +117,8 @@ El resultado se recalcula automáticamente al modificar cualquier entrada, sin b
 - Multiplicador `SCED`, aplicado por separado del EAF.
 - Cálculo de `E`, `F`, `EAF`, `PM_NS`, `PM_Dev`, `TDEV`, `FSP`, horas y costo.
 - Distribución por cuatro fases y siete actividades WBS.
+- Guardado, apertura e importación/exportación local de proyectos `.cocomo`, con notas Markdown y validación de integridad.
+- Gráficos de esfuerzo, cronograma y personal promedio por fase, más esfuerzo por actividad y fase.
 - Normalización defensiva de entradas y advertencias de consistencia.
 
 ### 2.3 Fuera de alcance
@@ -128,7 +133,7 @@ Según `README.md` y `especificacion-tecnica-cocomo2.md`, no se implementan:
 - Cálculo de `PMAT` mediante las 18 Key Process Areas.
 - Interpolación continua entre ratings; solo se usan valores discretos.
 - Calibración local de coeficientes.
-- Persistencia, exportación, impresión o colaboración.
+- Autosave, recuperación de sesión, impresión o colaboración.
 
 ### 2.4 Usuarios y casos de uso
 
@@ -171,7 +176,7 @@ No hay servidor de aplicación, funciones serverless, contenedores ni infraestru
 | **TypeScript** | `^6.0.3` | Tipado estricto del frontend y del motor. |
 | **98.css** | `^0.1.21` | Tema visual Windows 95/98. |
 | **patch-package** | `^8.0.1` | Aplica el parche de compatibilidad de 98.css en `postinstall`. |
-| **Chart.js** | `^4.6.3` | Declarado, pero no importado; `ChartsPanel` es un placeholder. |
+| **Chart.js** | `^4.6.3` | Gráficos de barras de resultados en `ChartsPanel`. |
 
 ### 3.3 Escritorio
 
@@ -199,9 +204,12 @@ No hay servidor de aplicación, funciones serverless, contenedores ni infraestru
 {
   "@astrojs/svelte": "^9.1.7",
   "@tauri-apps/api": "^2.13.0",
+  "@tauri-apps/plugin-dialog": "2.8.4",
+  "@tauri-apps/plugin-fs": "2.7.1",
   "98.css": "^0.1.21",
   "astro": "^7.5.1",
   "chart.js": "^4.6.3",
+  "fflate": "^0.8.4",
   "svelte": "^5.61.0",
   "typescript": "^6.0.3"
 }
@@ -221,22 +229,23 @@ No hay servidor de aplicación, funciones serverless, contenedores ni infraestru
 **Observaciones:**
 
 - `typescript` figura como dependencia de producción aunque se usa en build y tipado.
-- `chart.js` no se importa en ningún componente.
+- `chart.js` se importa en `ChartsPanel`; `fflate` crea y lee los archivos ZIP `.cocomo`.
+- `@tauri-apps/plugin-dialog` y `@tauri-apps/plugin-fs` proporcionan selección de archivos y acceso al archivo elegido en escritorio. En navegador se usan el selector y la descarga estándar.
 - `98.css` se parchea con `patches/98.css+0.1.21.patch`; el parche corrige `@media (not(hover))` por `@media (not (hover))`.
-- No hay dependencias de red, estado, routing, formularios, iconos, i18n ni UI más allá de 98.css.
+- No hay dependencias de backend, red, routing, formularios, iconos ni i18n; el cálculo y el empaquetado de proyectos son locales.
 
 ### 3.6 Tecnologías ausentes
 
 No hay:
 
 - Backend, API HTTP, GraphQL, RPC propio ni serverless.
-- Base de datos, ORM, migraciones de datos persistidos.
+- Base de datos, ORM ni migraciones de datos de servidor.
 - SvelteKit, router multipágina, SSR o adapter de Astro.
 - Store clásico de Svelte (`writable`), Context API ni librería de estado externa.
 - Framework CSS adicional, Tailwind, iconos SVG empaquetados.
 - ESLint, Prettier, Stylelint, auditoría automatizada.
 - Firma de código, notarización, updater, telemetría, analytics, logs estructurados.
-- Tests de UI, E2E, integración o cobertura.
+- Tests de UI/E2E ni cobertura configurada; sí hay tests unitarios del motor, empaquetado de proyectos y datos de gráficos.
 
 ### 3.7 Cadena de herramientas
 
@@ -283,7 +292,7 @@ Cocomo-Calculator/
 │   │   ├── islands/
 │   │   │   └── CocomoApp.svelte    # Raíz interactiva de la isla
 │   │   ├── results/
-│   │   │   ├── ChartsPanel.svelte  # Placeholder de gráficas
+│   │   │   ├── ChartsPanel.svelte  # Gráficos reactivos con Chart.js
 │   │   │   ├── MetricCard.svelte
 │   │   │   ├── PhaseTable.svelte
 │   │   │   └── WbsTable.svelte
@@ -322,8 +331,10 @@ Cocomo-Calculator/
 │   │   │       ├── phaseTable.ts
 │   │   │       ├── sfTable.ts
 │   │   │       └── ufpTable.ts
+│   │   ├── project-package.ts      # Creación y validación del formato .cocomo
+│   │   ├── result-charts.ts        # Proyección de CalculationResult a datos de gráfico
 │   │   ├── state/
-│   │   │   └── project.svelte.ts
+│   │   │   └── project.svelte.ts   # Estado, notas y seguimiento de cambios guardados
 │   │   └── format.ts
 │   ├── pages/
 │   │   └── index.astro
@@ -331,21 +342,23 @@ Cocomo-Calculator/
 │       └── global.css
 ├── src-tauri/
 │   ├── capabilities/
-│   │   └── default.json            # Permisos: core:default + zoom del WebView
+│   │   └── default.json            # Permisos de zoom, diálogos y archivos de proyecto
 │   ├── icons/                      # Iconos de app y bundle
 │   ├── src/
-│   │   ├── lib.rs                  # Builder Tauri sin plugins ni comandos
+│   │   ├── lib.rs                  # Builder Tauri con plugins dialog y fs
 │   │   └── main.rs                 # Entry point; oculta consola en release
 │   ├── build.rs
 │   ├── Cargo.toml
 │   ├── Cargo.lock
 │   └── tauri.conf.json
 ├── tests/
-│   └── engine/
-│       ├── defaults-validation.test.ts
-│       ├── effort.test.ts
-│       ├── phases.test.ts
-│       └── sizing.test.ts
+│   ├── engine/
+│   │   ├── defaults-validation.test.ts
+│   │   ├── effort.test.ts
+│   │   ├── phases.test.ts
+│   │   └── sizing.test.ts
+│   ├── project-package.test.ts     # Formato, integridad y compatibilidad .cocomo
+│   └── result-charts.test.ts       # Proyección de resultados para gráficos
 ├── astro.config.mjs
 ├── svelte.config.js
 ├── tsconfig.json
@@ -369,7 +382,7 @@ Cocomo-Calculator/
 - **Eventos modernos**: `onclick`, `onchange`, `onkeydown`, `onclose`; no se usa `on:`.
 - **Fachada del motor**: `src/lib/engine/index.ts` reexporta tipos y expone la API pública.
 - **Barrel de estado**: `project.svelte.ts` exporta `TABS`, `ProjectStore` y el singleton `projectStore`.
-- **Tests**: solo del motor, en `tests/engine/*.test.ts`, con Vitest.
+- **Tests**: motor, formato `.cocomo` y proyección de gráficos, con Vitest.
 - **Documentación**: README orientado a usuario; `docs/BUILDING.md` orientado a build; especificación técnica separada.
 - **Formato de código**: 2 espacios en TS/Svelte; nombres de archivos en PascalCase para componentes y camelCase para módulos.
 
@@ -379,16 +392,32 @@ Cocomo-Calculator/
 |---|---|
 | Presentación Astro | `src/pages/index.astro`, `src/layouts/BaseLayout.astro`, `src/components/DesktopShell.astro` |
 | Presentación Svelte | `src/components/islands/CocomoApp.svelte`, `tabs/*`, `results/*`, `ui/*` |
-| Estado | `src/lib/state/project.svelte.ts` |
+| Estado y guardado | `src/lib/state/project.svelte.ts`, `src/lib/project-package.ts` |
+| Datos de gráficos | `src/lib/result-charts.ts`, `src/components/results/ChartsPanel.svelte` |
 | Dominio | `src/lib/engine/{types,constants,validate,sizing,scale,effort,phases,index}.ts` |
 | Datos del modelo | `src/lib/engine/data/{emTable,sfTable,ufpTable,languageRatios,phaseTable}.ts` |
 | Formato | `src/lib/format.ts` |
 | Host de escritorio | `src-tauri/{Cargo.toml,build.rs,tauri.conf.json,capabilities/default.json,src/*.rs}` |
-| Pruebas | `tests/engine/*.test.ts` |
+| Pruebas | `tests/engine/*.test.ts`, `tests/project-package.test.ts`, `tests/result-charts.test.ts` |
 | Tooling / CI | `package.json`, `astro.config.mjs`, `svelte.config.js`, `tsconfig.json`, `vitest.config.ts`, `.github/workflows/*`, `scripts/check-version.mjs` |
 | Documentación | `README.md`, `docs/BUILDING.md`, `especificacion-tecnica-cocomo2.md`, `PLAN_BINARIO_MULTIPLATAFORMA.md`, `CHANGELOG.md`, `CONTRIBUTING.md` |
 
-### 4.4 Archivos de gobierno del repositorio
+### 4.4 Cambios de la rama `bin`
+
+La comparación con `main` muestra que esta rama incorpora guardado de proyectos y gráficos de resultados. Los archivos principales añadidos o ampliados son:
+
+| Código | Función |
+|---|---|
+| `src/lib/project-package.ts` | Crea y valida proyectos portables `.cocomo`; guarda entradas y notas, no resultados calculados. |
+| `src/lib/state/project.svelte.ts`, `src/components/tabs/ProjectTab.svelte`, `src/components/islands/CocomoApp.svelte` | Mantienen notas y cambios sin guardar; advierten al cerrar con cambios pendientes. |
+| `src/components/ui/MenuBar.svelte` | Añade nuevo, abrir, guardar y guardar como; usa diálogos y filesystem Tauri en escritorio, selector/descarga en web. |
+| `src/lib/result-charts.ts`, `src/components/results/ChartsPanel.svelte` | Derivan y muestran cuatro gráficos: esfuerzo, cronograma y personal por fase, y esfuerzo por actividad/fase. |
+| `src-tauri/src/lib.rs`, `Cargo.toml`, `capabilities/default.json` | Registran plugins y permisos necesarios para abrir y guardar archivos. |
+| `tests/project-package.test.ts`, `tests/result-charts.test.ts` | Prueban el paquete de proyecto y los datos de gráficos. |
+
+La secuencia de cambios de `bin` añadió dependencias y permisos, implementó las funciones, agregó pruebas y actualizó el README.
+
+### 4.5 Archivos de gobierno del repositorio
 
 - `CONTRIBUTING.md`: flujo de contribución, comandos obligatorios y política de PRs.
 - `SECURITY.md`: canal privado para reportar vulnerabilidades.
@@ -503,7 +532,7 @@ La barra de estado muestra “Listo”, “COCOMO II.2000 · Post-Architecture�
 
 | Componente | Rol | Entradas / consumo |
 |---|---|---|
-| `MenuBar` | Menús Archivo, Ver, Cálculo, Ayuda; navegación por teclado; controles visibles de zoom nativo en escritorio (50–200%, pasos de 10%, persistido localmente) | `onabout`; `projectStore.resetProject`, `resetNominal`, `setTab`; API Tauri Webview |
+| `MenuBar` | Menús Archivo, Ver, Cálculo, Ayuda; navegación por teclado; nuevo/abrir/guardar proyecto y controles de zoom en escritorio | `projectStore`; plugins Tauri dialog/fs; API Tauri Webview |
 | `TabBar` | Pestañas con `role="tablist"`, roving tabindex y flechas | `TABS`, `projectStore.setTab` |
 | `AboutDialog` | `<dialog>` nativo con información y constantes | `open` bindable; constantes hardcodeadas |
 | `Section` | `fieldset`/`legend` con título y descripción | `title`, `description?`, `children: Snippet` |
@@ -512,7 +541,7 @@ La barra de estado muestra “Listo”, “COCOMO II.2000 · Post-Architecture�
 | `SelectField` | Select con opciones y callback | `value`, `options`, `onchange`, `hint/disabled/labelHidden` |
 | `SummaryPanel` | KPIs y advertencias laterales | `projectStore`, `format*` |
 | `WarningsPanel` | Lista de advertencias | `warnings: ValidationIssue[]`, `title?` |
-| `ProjectTab` | Nombre, horas/PM, tarifa, moneda, SCED | `projectStore`, `getDriverOptions`, `format*` |
+| `ProjectTab` | Nombre, horas/PM, tarifa, moneda, SCED y notas Markdown | `projectStore`, `getDriverOptions`, `format*` |
 | `SizingTab` | SLOC/UFP, conteos, lenguaje, ratio, REVL | `projectStore`, `getLanguageOptions`, `UFP_*` (deep import) |
 | `ReuseTab` | Adaptación, DM/CM/IM, AA, SU, UNFM, AT | `projectStore`, `formatNumber` |
 | `ScaleTab` | Cinco SF, E, interpretación | `projectStore`, `getScaleFactorOptions`, `format*` |
@@ -521,7 +550,7 @@ La barra de estado muestra “Listo”, “COCOMO II.2000 · Post-Architecture�
 | `MetricCard` | Tarjeta presentacional de métrica | `label`, `value`, `hint?` |
 | `PhaseTable` | Tabla de fases con totales | `projectStore`, `PHASE_LABELS`, `format*` |
 | `WbsTable` | Matriz WBS por fase y actividad | `projectStore`, `PHASE_LABELS`, `ACTIVITY_LABELS`, `formatNumber` |
-| `ChartsPanel` | Placeholder de gráficas | `projectStore` (solo atributos `data-*`) |
+| `ChartsPanel` | Cuatro gráficos: esfuerzo, cronograma y personal por fase; esfuerzo por actividad/fase | `projectStore.result`, `buildResultChartData`, Chart.js |
 
 #### 5.4.4 Formularios y validación de UI
 
@@ -648,20 +677,13 @@ export const projectStore = new ProjectStore();
 - `result` es un `$derived` memoizado; se recalcula de forma síncrona cuando cambia una dependencia.
 - Los componentes consumen `projectStore.result` mediante `$derived`, por lo que comparten el mismo cálculo memoizado.
 - `resetNominal()` reemplaza sub-objetos completos (`reuse`, `scaleFactors`, `costDrivers`); cualquier referencia capturada a esos objetos quedaría obsoleta.
-- No hay `$effect` de autosave ni de persistencia del proyecto.
+- No hay `$effect` de autosave; guardar sigue siendo una acción explícita del usuario.
 
-#### 5.5.5 Persistencia
+#### 5.5.5 Persistencia y archivos de proyecto
 
-No existe:
+La rama `bin` añade guardado y apertura explícitos de proyectos portables `.cocomo`; no hay autosave ni recuperación de sesión. El formato contiene las entradas del proyecto y notas opcionales, valida el archivo antes de abrirlo y recalcula los resultados desde las entradas. El estado de guardado y las notas se gestionan desde `ProjectStore`.
 
-- `localStorage`, `sessionStorage` ni IndexedDB.
-- Plugin store de Tauri.
-- Autosave, debounce ni recuperación de sesión.
-- Importación/exportación JSON.
-- Esquema versionado ni migraciones.
-- Serialización de `ProjectInput`.
-
-El estado del proyecto se pierde al recargar o cerrar la aplicación; la preferencia de zoom de escritorio sí se conserva. `AboutDialog` declara explícitamente “Sin exportación, impresión, persistencia”.
+#### 5.5.6 Resets
 
 #### 5.5.6 Resets
 
@@ -758,7 +780,7 @@ export interface CalculationResult {
 - `CalculationResult` no incluye `currency`, aunque el costo se calcula en la moneda del proyecto.
 - `ReuseInput.aa` está restringido a `0 | 2 | 4 | 6 | 8`.
 - `ProjectInput.costDrivers` incluye `SCED`; el EAF excluye `SCED`.
-- No hay `schemaVersion` ni campo de metadatos de persistencia.
+- El contrato `CalculationResult` no lleva versión de esquema; el archivo portable sí incluye `schemaVersion` en `project.json` y versión/revisión en `manifest.json`.
 
 #### 5.6.3 Pipeline de cálculo
 
@@ -995,10 +1017,10 @@ Observaciones:
 ### 5.8 Capa de host Tauri
 
 - `src-tauri/src/main.rs`: entry point; oculta la consola en release con `windows_subsystem = "windows"`.
-- `src-tauri/src/lib.rs`: `tauri::Builder::default().run(generate_context!())`; sin plugins ni comandos.
+- `src-tauri/src/lib.rs`: registra los plugins Tauri dialog y fs para gestionar archivos de proyecto.
 - `src-tauri/build.rs`: `tauri_build::build()`.
-- `src-tauri/Cargo.toml`: paquete `calculator-cocomo-ii`, librería `calculator_cocomo_ii_lib`, edición 2024, Rust 1.92, Tauri 2.13.1, tauri-build 2.8.1.
-- `src-tauri/capabilities/default.json`: capability `default` para la ventana `main`, `core:default` y `core:webview:allow-set-webview-zoom`.
+- `src-tauri/Cargo.toml`: Tauri 2.13.1, tauri-build 2.8.1 y plugins dialog 2.8.4/fs 2.7.1.
+- `src-tauri/capabilities/default.json`: permisos para zoom, diálogos abrir/guardar/confirmar y lectura/escritura de archivos de proyecto.
 - El zoom se controla con `getCurrentWebview().setZoom()`, controles en la barra de menús, `Ctrl +`, `Ctrl -`, `Ctrl 0` y `Ctrl + rueda`; se conserva en `localStorage`.
 - `src-tauri/tauri.conf.json`:
   - `productName`: `CALCULATOR COCOMO II.2000`.
@@ -1026,7 +1048,7 @@ Observaciones:
 }
 ```
 
-La CSP es razonablemente estricta. `style-src 'unsafe-inline'` es necesario por los estilos inline de Svelte/Astro. No hay permisos de filesystem, diálogo, shell, HTTP ni notificaciones.
+La CSP es razonablemente estricta. `style-src 'unsafe-inline'` es necesario por los estilos inline de Svelte/Astro. Además de zoom, Tauri tiene permisos específicos para diálogos y archivos del proyecto; no hay permisos de shell, HTTP ni notificaciones.
 
 ### 5.9 Fronteras e imports
 
@@ -1042,7 +1064,7 @@ engine/*
   └──► solo módulos internos y tablas; sin UI, sin estado, sin formato
 
 src-tauri/*
-  └──► solo Tauri; no conoce el dominio
+  └──► Tauri y plugins dialog/fs; no conoce el dominio
 ```
 
 Excepciones y acoplamientos:
@@ -1086,7 +1108,8 @@ Pasos concretos:
 5. El motor normaliza una copia, calcula y devuelve un `CalculationResult`.
 6. Los consumidores leen `projectStore.result` y formatean con `format.ts`.
 7. La barra de estado muestra el número de warnings; `SummaryPanel` los lista; `DriversTab` filtra los de drivers.
-8. No hay escritura de vuelta de la copia normalizada, ni persistencia.
+8. El usuario puede abrir o guardar proyectos `.cocomo`; el resultado se regenera al abrir.
+9. Los gráficos toman sus datos del resultado calculado en el store.
 
 ### 5.11 Decisiones de diseño y patrones
 
@@ -1096,7 +1119,7 @@ Pasos concretos:
 | Estado singleton con runes | `ProjectStore` + `projectStore` | Acceso simple, sin Context API. |
 | Resultado derivado | `$derived(calculateProject(...))` | Cálculo en vivo y memoizado. |
 | Shell estático + isla | Astro + `client:load` | Carga simple, sin routing. |
-| Host Tauri mínimo | Sin plugins ni comandos | Menor superficie de ataque y acoplamiento. |
+| Capacidades explícitas | Plugins dialog/fs y permisos acotados | Guardado local sin backend ni permisos amplios de filesystem. |
 | Normalización defensiva | Copia saneada + warnings | Tolera importaciones/entradas imperfectas. |
 | Tablas estáticas | `engine/data/*` | Coeficientes centralizados y auditables. |
 | Presentacional vs contenedor | `MetricCard`, tablas vs tabs | Componentes simples y reutilizables. |
@@ -1110,9 +1133,8 @@ Pasos concretos:
 - Constantes del modelo hardcodeadas en la UI.
 - Deep import del motor desde `SizingTab`.
 - `format.ts` mezcla presentación y tipos de dominio.
-- `ChartsPanel` es un placeholder y `chart.js` no se usa.
-- No hay persistencia ni esquema de datos.
-- No hay capa de servicios/API porque no se necesita, pero tampoco hay abstracción para import/export.
+- No hay guardado automático ni recuperación de sesión; el usuario debe guardar los cambios.
+- El formato de proyecto tiene versión, pero no implementa migraciones entre revisiones incompatibles.
 - El motor no distingue errores de warnings.
 - La validación está repartida entre HTML, componentes, estado y motor.
 
@@ -1377,7 +1399,7 @@ Nombres documentados de ejemplo:
 - Sin checksums.
 - Sin verificación de instalación limpia en CI.
 - CI no compila Rust/Tauri en PRs.
-- `chart.js` se instala pero no se usa.
+- No hay guardado automático ni recuperación de sesión.
 - El bundle no incluye WebView2 fijo; depende del runtime del sistema o del bootstrapper.
 
 ### 8.6 Multiplataforma
@@ -1397,11 +1419,10 @@ En el estado actual, solo Windows está configurado.
 
 ### 9.1 Estado del repositorio
 
-- No existe `.git` en este checkout.
-- Los workflows asumen GitHub y la rama `main`.
+- Checkout analizado: rama `bin`, versión `0.0.1`.
+- El informe compara los cambios de esta rama con `main`; la CI de push sigue configurada para ejecutarse en `main`.
 - `README.md` declara el repositorio `https://github.com/Carlosmzh/Cocomo-Calculator`.
 - `Cargo.toml` declara el mismo repositorio.
-- No hay ramas, tags ni remotos verificables localmente.
 
 ### 9.2 CI — `.github/workflows/ci.yml`
 
@@ -1528,7 +1549,7 @@ Esta vía no ejecuta `check:version` ni `tauri-action`; úsala solo si el workfl
 
 ### 9.7 Flujo de ramas recomendado
 
-No hay ramas configuradas. Para operar el pipeline tal como está diseñado:
+Para operar el pipeline tal como está diseñado:
 
 - `main` protegida: PR obligatorio, checks requeridos (`check`, `check:version`, `test`, `build`), sin force-push ni borrado.
 - Ramas cortas: `feat/*`, `fix/*`, `chore/*`, `docs/*`.
@@ -1592,7 +1613,7 @@ Debilidades:
 | Release | GitHub Actions `windows-latest` + GitHub Releases | Operativo por tag |
 | Backend | Ninguno | No aplica |
 | Base de datos | Ninguna | No aplica |
-| Persistencia | Ninguna | Ausente |
+| Persistencia | Archivos locales `.cocomo` | Guardado manual; sin autosave |
 | Autenticación | Ninguna | No aplica |
 | Red en runtime | Ninguna | Por diseño |
 | Telemetría | Ninguna | Ausente |
@@ -1657,7 +1678,7 @@ La única señal es la barra de estado y los warnings en la UI.
 
 ### 10.6 Backup y recuperación
 
-No aplica para datos de usuario porque no se persisten. Los artefactos de release viven en GitHub Releases; el código fuente, en el repositorio. No hay política de backup documentada.
+Los proyectos solo se conservan en los archivos `.cocomo` que guarda el usuario; no hay copia automática ni recuperación de sesión. Los artefactos de release viven en GitHub Releases; el código fuente, en el repositorio. No hay política de backup documentada.
 
 ### 10.7 Costos
 
@@ -1680,6 +1701,10 @@ No hay costos de servidores ni bases de datos. Los costos potenciales son:
 | `tests/engine/effort.test.ts` | Unitario | Esfuerzo nominal, caso 8.434, SCED VL, tamaño 0/tiny, PM_Auto. |
 | `tests/engine/phases.test.ts` | Unitario | Fases 118 %/125 %, WBS, costos. |
 | `tests/engine/sizing.test.ts` | Unitario | UFP, ratios, AAF 50/50.01, caja negra, AT. |
+| `tests/project-package.test.ts` | Unitario | Creación/lectura, MIME, compatibilidad e integridad del paquete. |
+| `tests/result-charts.test.ts` | Unitario | Datos derivados de fases, personal y actividades para gráficos. |
+
+La ejecución de `npm test` en la rama `bin` pasó: 6 archivos y 24 pruebas.
 
 ### 11.2 Type checking
 
@@ -1701,11 +1726,11 @@ No configurados:
 
 ### 11.4 Cobertura
 
-No hay configuración de cobertura ni umbrales. Los tests cubren el motor, pero no:
+No hay configuración de cobertura ni umbrales. Los tests cubren el motor, paquetes de proyecto y proyección de gráficos, pero no:
 
 - `ProjectStore`.
 - `format.ts`.
-- Persistencia (inexistente).
+- Interacción de guardado/apertura de extremo a extremo.
 - Componentes Svelte.
 - Flujo end-to-end.
 - Build Tauri.
@@ -1730,7 +1755,7 @@ No hay configuración de cobertura ni umbrales. Los tests cubren el motor, pero 
 
 | ID | Área | Severidad | Descripción | Impacto | Mitigación sugerida |
 |---|---|---|---|---|---|
-| R1 | Estado | Alta | Sin persistencia del estado del proyecto, import/export ni esquema versionado. | Pérdida de datos al recargar. | Persistencia con `schemaVersion` y migraciones. |
+| R1 | Estado | Media | No hay autosave ni recuperación de sesión; el archivo `.cocomo` requiere guardado explícito. | Los cambios no guardados se pierden al cerrar. | Mantener avisos de cambios pendientes; valorar recuperación automática. |
 | R2 | Motor | Alta | `AA` se redondea en silencio. | Resultados importados cambian sin trazabilidad. | Warning con valor original y elegido. |
 | R3 | Motor | Alta | `PM_Auto` se anula si `Size <= 0`. | Proyecto solo de traducción automática reporta esfuerzo 0. | Sumar `PM_Auto` y definir TDEV con la especificación. |
 | R4 | Motor | Media | `IM` y `REVL` se limitan a 0–100. | Divergencia con la especificación. | Aceptar >100 o documentar el límite. |
@@ -1742,7 +1767,7 @@ No hay configuración de cobertura ni umbrales. Los tests cubren el motor, pero 
 | R10 | UI | Media | `SizingTab` hace deep import de `ufpTable`. | Salta la fachada y acopla a datos internos. | Exportar desde el barrel. |
 | R11 | UI | Media | “Personalizado” en lenguaje es no-op. | UX inconsistente. | Implementar ratio editable o eliminar la opción. |
 | R12 | UI | Media | Catálogo de monedas hardcodeado (6). | Moneda importada no aparece en el select. | Catálogo centralizado y validación. |
-| R13 | UI | Baja | `ChartsPanel` es placeholder y `chart.js` no se usa. | Feature incompleta y dependencia muerta. | Implementar gráficas o retirar. |
+| R13 | UI | Baja | Gráficos sin pruebas de renderizado de componentes ni accesibilidad automatizada. | Errores visuales podrían escapar a las pruebas unitarias de datos. | Añadir pruebas de UI si se incorpora infraestructura de componentes. |
 | R14 | UI | Baja | `global.css` monolítico (1152 líneas) con clases muertas. | Mantenimiento difícil. | Dividir por capas y limpiar. |
 | R15 | UI | Baja | Accesibilidad con gaps menores. | Experiencia con teclado/lector de pantalla. | Revisión a11y y tests. |
 | R16 | Estado | Media | Componentes mutan estado anidado sin setters. | Acoplamiento y validación dispersa. | Acciones de dominio en el store. |
@@ -1759,7 +1784,7 @@ No hay configuración de cobertura ni umbrales. Los tests cubren el motor, pero 
 | R27 | DevOps | Baja | Sin `workflow_dispatch`. | No se puede relanzar un release manualmente. | Añadir trigger manual. |
 | R28 | DevOps | Baja | Acciones fijadas por tag, no por SHA. | Riesgo de supply chain. | Fijar por SHA. |
 | R29 | Docs | Media | Especificación más amplia que la implementación. | Expectativas incorrectas. | ADR de alcance. |
-| R30 | Docs | Baja | README menciona gráficos, pero `ChartsPanel` es placeholder. | Confusión de usuario. | Aclarar o implementar. |
+| R30 | Docs | Baja | La documentación debe reflejar las nuevas funciones de proyectos y gráficos en todas las ramas. | Diferencias entre README e informe técnico. | Mantener el informe alineado con el código de cada rama. |
 | R31 | Motor | Baja | Fases suman 118 %/125 % sin renormalizar. | Puede confundir; está documentado. | Mantener y explicar en UI. |
 | R32 | Infra | Baja | Sin telemetría/logs. | Diagnóstico limitado. | Logs opt-in y crash reporting. |
 
@@ -1772,11 +1797,11 @@ No hay configuración de cobertura ni umbrales. Los tests cubren el motor, pero 
 | 0. Fundaciones | P0 | Versionar y proteger el repositorio. | `git init`, remoto, `main` protegida, release base `v0.0.1`, runbook. | S |
 | 1. Corrección del motor | P0 | Evitar resultados silenciosamente incorrectos. | Severidades, warning de AA, IM/REVL >100, UFP enteros, ratio 0, `PM_Auto`, `currency`, limpieza. | M |
 | 2. CI/CD confiable | P0 | Validar frontend y escritorio. | Job Rust (`fmt`, `clippy`, `test`), lint/format, auditoría, `workflow_dispatch`, Dependabot Cargo, release `v0.1.0`. | M |
-| 3. Persistencia | P1 | No perder el proyecto. | Esquema versionado, migraciones, autosave, import/export JSON, resets centralizados, tests. | L |
-| 4. Consistencia UI | P1 | Eliminar duplicaciones y no-ops. | `AboutDialog` sin constantes, barrel único, “Personalizado” real, catálogo de monedas, warnings con severidad, `ChartsPanel`. | M |
+| 3. Persistencia | P1 | Reducir pérdida de cambios. | Autosave/recuperación opcionales y evolución del esquema `.cocomo`; el guardado e importación manual ya están implementados. | M |
+| 4. Consistencia UI | P1 | Eliminar duplicaciones y no-ops. | `AboutDialog` sin constantes, barrel único, “Personalizado” real, catálogo de monedas y warnings con severidad. | M |
 | 5. Release hardening | P1 | Releases verificables. | Checksums, notas desde CHANGELOG, gate MSI/NSIS, decisión de firma/updater, `v0.3.0`. | M/L |
 | 6. Cobertura | P2 | Red de seguridad. | Tests faltantes del engine, store, persistencia, formato y smoke tests de UI; umbrales. | M |
-| 7. Deuda UI | P2 | Mantenibilidad y accesibilidad. | Dividir CSS, a11y, gráficas reales o retirar `chart.js`. | M/L |
+| 7. Deuda UI | P2 | Mantenibilidad y accesibilidad. | Dividir CSS, revisar accesibilidad y añadir pruebas de interfaz. | M/L |
 | 8. Alcance COCOMO II | P2 | Alinear producto y especificación. | ADR; PMAT por KPA/interpolación, Early Design, multimódulo, mantenimiento, cascada. | L/XL |
 
 ### Definition of Done transversal
@@ -1831,8 +1856,10 @@ Además:
 | `src/components/results/MetricCard.svelte` | Tarjeta de métrica. |
 | `src/components/results/PhaseTable.svelte` | Tabla de fases. |
 | `src/components/results/WbsTable.svelte` | Matriz WBS. |
-| `src/components/results/ChartsPanel.svelte` | Placeholder de gráficas. |
-| `src/lib/state/project.svelte.ts` | Store singleton, tabs, resets. |
+| `src/components/results/ChartsPanel.svelte` | Gráficos de resultados. |
+| `src/lib/project-package.ts` | Lectura, escritura y validación de proyectos `.cocomo`. |
+| `src/lib/result-charts.ts` | Conversión del resultado calculado en datos para gráficos. |
+| `src/lib/state/project.svelte.ts` | Store singleton, proyecto, notas y estado de guardado. |
 | `src/lib/format.ts` | Formato y etiquetas. |
 | `src/lib/engine/index.ts` | Fachada y `calculateProject`. |
 | `src/lib/engine/types.ts` | Contratos. |
@@ -1857,6 +1884,8 @@ Además:
 | `.github/workflows/ci.yml` | CI. |
 | `.github/workflows/release-desktop.yml` | Release Windows. |
 | `tests/engine/*.test.ts` | Tests del motor. |
+| `tests/project-package.test.ts` | Tests del formato `.cocomo`. |
+| `tests/result-charts.test.ts` | Tests de los datos de gráficos. |
 
 ### Apéndice B — Chuleta de comandos
 
@@ -1976,13 +2005,13 @@ gh release view v0.1.0 --json assets
 
 ### Apéndice F — Limitaciones del informe
 
-- El análisis es estático; no se ejecutaron `npm test`, `npm run build` ni `npm run build:desktop`.
+- Se ejecutó `npm test`; no se ejecutaron `npm run check`, `npm run build` ni `npm run build:desktop`.
 - No se verificó el comportamiento real de la UI en un navegador o en WebView2.
-- No se inspeccionó el historial de Git porque el checkout no contiene `.git`.
+- La comparación de historial se hizo sobre el checkout local de `bin` frente a `main`; no se verificó la configuración remota de GitHub.
 - Las versiones de dependencias se tomaron de `package.json` y `package-lock.json`; pueden existir diferencias con el entorno local.
 - Los resultados numéricos de ejemplo se derivan de las fórmulas del código, no de una ejecución del motor.
 - Las referencias a la especificación técnica se basan en `README.md` y `especificacion-tecnica-cocomo2.md`; no se validó cada ecuación contra una fuente externa.
-- El informe no modifica el código ni la configuración del proyecto.
+- La actualización modifica únicamente este informe; no se cambió código ni configuración.
 
 ---
 
