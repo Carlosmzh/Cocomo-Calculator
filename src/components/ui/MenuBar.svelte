@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { isTauri } from '@tauri-apps/api/core';
+  import { invoke, isTauri } from '@tauri-apps/api/core';
   import { getCurrentWebview } from '@tauri-apps/api/webview';
   import {
     confirm as confirmDialog,
@@ -156,10 +156,23 @@
     return `${safeName || 'proyecto-cocomo'}${PROJECT_FILE_EXTENSION}`;
   }
 
+  function getSafeReportFilename(): string {
+    const safeName = projectStore.project.name
+      .trim()
+      .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-')
+      .replace(/[. ]+$/g, '')
+      .slice(0, 100);
+    return `${safeName || 'proyecto-cocomo'}.pdf`;
+  }
+
   function addProjectExtension(path: string): string {
     return path.toLowerCase().endsWith(PROJECT_FILE_EXTENSION)
       ? path
       : `${path}${PROJECT_FILE_EXTENSION}`;
+  }
+
+  function addPdfExtension(path: string): string {
+    return path.toLowerCase().endsWith('.pdf') ? path : `${path}.pdf`;
   }
 
   function downloadProject(bytes: Uint8Array): void {
@@ -199,6 +212,34 @@
     path = addProjectExtension(path);
     await writeFile(path, bytes);
     projectStore.markSaved(path);
+  }
+
+  async function exportReport(): Promise<void> {
+    if (!isTauri()) {
+      projectStore.setFileMessage(
+        'La exportación de PDF está disponible únicamente en la aplicación de escritorio.',
+        false,
+      );
+      return;
+    }
+
+    const path = await saveDialog({
+      title: 'Exportar informe PDF',
+      defaultPath: getSafeReportFilename(),
+      filters: [{ name: 'Documento PDF', extensions: ['pdf'] }],
+    });
+    if (!path) return;
+
+    const reportPath = addPdfExtension(path);
+    const payload = {
+      project: projectStore.project,
+      result: projectStore.result,
+      notes: projectStore.notes,
+      generatedAt: new Date().toISOString(),
+    };
+    const bytes = new Uint8Array(await invoke<number[]>('generate_report', { payload }));
+    await writeFile(reportPath, bytes);
+    projectStore.setFileMessage('Informe PDF exportado.', false);
   }
 
   async function createNewProject(): Promise<void> {
@@ -438,6 +479,13 @@
           onclick={() => void runFileAction(() => saveProject(true))}
         >
           Guardar como...
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          onclick={() => void runFileAction(exportReport)}
+        >
+          Exportar informe PDF...
         </button>
       </div>
     {/if}

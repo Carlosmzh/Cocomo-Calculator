@@ -51,6 +51,8 @@ COCOMO II.2000. Incluye:
   resultado se recalcula desde las entradas guardadas.
 - Gráficos de esfuerzo y cronograma por fase, esfuerzo por actividad y personal
   promedio por fase.
+- Generación local de informes PDF con variables, porcentajes, fórmulas,
+  resultados, advertencias, notas y los gráficos de la aplicación.
 
 No implementa los perfiles Early Design o Applications Composition, estimación
 de mantenimiento, agregación de varios módulos con perfiles de drivers
@@ -73,6 +75,22 @@ porcentajes IECT se muestran tal como los calcula el modelo: suman 118 % del
 esfuerzo y 125 % del cronograma, por lo que no se representan como un pastel ni
 se normalizan. El personal es un promedio por fase, no un perfil mensual
 Rayleigh; tampoco son gráficos de sensibilidad ni de probabilidad.
+
+### Informe PDF
+
+Desde **Archivo → Exportar informe PDF** se genera un informe local mediante
+Typst integrado en la aplicación de escritorio. No requiere conexión a internet
+ni instalar un compilador externo. El documento incluye las entradas del
+proyecto y sus calificaciones, los porcentajes y valores usados, la memoria de
+cálculo con fórmulas, los resultados centrales, las distribuciones por fase y
+actividad, las advertencias y las notas del proyecto. También incorpora los
+cuatro gráficos: esfuerzo por fase, duración por fase, personal promedio por
+fase y esfuerzo por actividad/fase.
+
+El personal mostrado es el promedio calculado por fase, no un perfil mensual
+Rayleigh. El informe no genera análisis de sensibilidad, mantenimiento ni
+probabilidades. El PDF es una instantánea para consulta; para modificar las
+entradas, guarda o importa el proyecto `.cocomo`.
 
 ## Cómo funciona la estimación
 

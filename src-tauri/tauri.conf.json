@@ -35,6 +35,9 @@
   },
   "bundle": {
     "active": true,
+    "resources": [
+      "report/assets/OFL-LICENSE.txt"
+    ],
     "targets": [
       "msi",
       "nsis"
