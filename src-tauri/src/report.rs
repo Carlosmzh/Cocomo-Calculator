@@ -1,3 +1,5 @@
+use std::path::{Path, PathBuf};
+
 use serde_json::{Map, Value};
 use typst::foundations::{Array, Dict, IntoValue, Value as TypstValue};
 use typst_as_lib::TypstEngine;
@@ -7,6 +9,67 @@ const REGULAR_FONT: &[u8] = include_bytes!("../report/assets/LibertinusSerif-Reg
 const BOLD_FONT: &[u8] = include_bytes!("../report/assets/LibertinusSerif-Bold.otf");
 const MAX_PAYLOAD_BYTES: usize = 1_000_000;
 const MAX_TEXT_CHARS: usize = 30_000;
+const FALLBACK_FONT_COUNT: usize = 2;
+
+/// Carga las fuentes para compilar la plantilla.
+///
+/// Las fuentes Libertinus embebidas se incluyen siempre como fallback. Además,
+/// se intentan cargar en tiempo de ejecución las variantes de Times New Roman
+/// disponibles en el sistema; cualquier archivo ausente, ilegible o vacío se
+/// ignora sin interrumpir la generación del informe.
+fn load_fonts() -> Vec<Vec<u8>> {
+  let mut fonts = Vec::with_capacity(FALLBACK_FONT_COUNT + 4);
+  fonts.push(REGULAR_FONT.to_vec());
+  fonts.push(BOLD_FONT.to_vec());
+  for path in times_new_roman_paths() {
+    if let Some(bytes) = read_non_empty_file(&path) {
+      fonts.push(bytes);
+    }
+  }
+  fonts
+}
+
+fn times_new_roman_paths() -> Vec<PathBuf> {
+  #[cfg(windows)]
+  {
+    const WINDOWS_FONT_FILES: [&str; 4] = ["times.ttf", "timesbd.ttf", "timesi.ttf", "timesbi.ttf"];
+    let windows_dir = std::env::var_os("WINDIR")
+      .filter(|value| !value.is_empty())
+      .map(PathBuf::from)
+      .unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
+    let fonts_dir = windows_dir.join("Fonts");
+    WINDOWS_FONT_FILES
+      .iter()
+      .map(|file| fonts_dir.join(file))
+      .collect()
+  }
+  #[cfg(not(windows))]
+  {
+    let mut paths = Vec::new();
+    for file in [
+      "Times_New_Roman.ttf",
+      "Times_New_Roman_Bold.ttf",
+      "Times_New_Roman_Italic.ttf",
+      "Times_New_Roman_Bold_Italic.ttf",
+    ] {
+      paths.push(PathBuf::from("/usr/share/fonts/truetype/msttcorefonts").join(file));
+    }
+    for file in [
+      "Times New Roman.ttf",
+      "Times New Roman Bold.ttf",
+      "Times New Roman Italic.ttf",
+      "Times New Roman Bold Italic.ttf",
+    ] {
+      paths.push(PathBuf::from("/Library/Fonts").join(file));
+    }
+    paths
+  }
+}
+
+fn read_non_empty_file(path: &Path) -> Option<Vec<u8>> {
+  let bytes = std::fs::read(path).ok()?;
+  if bytes.is_empty() { None } else { Some(bytes) }
+}
 
 #[tauri::command]
 pub fn generate_report(payload: Value) -> Result<Vec<u8>, String> {
@@ -24,7 +87,7 @@ pub fn generate_report(payload: Value) -> Result<Vec<u8>, String> {
 
   let engine = TypstEngine::builder()
     .main_file(REPORT_TEMPLATE)
-    .fonts([REGULAR_FONT, BOLD_FONT])
+    .fonts(load_fonts())
     .build();
   let document = engine
     .compile_with_input(inputs)
@@ -501,6 +564,23 @@ mod tests {
         "notes": "Notas del proyecto",
         "generatedAt": "2026-12-19T05:00:00Z"
     })
+  }
+
+  #[test]
+  fn load_fonts_always_includes_embedded_libertinus_fallbacks() {
+    let fonts = load_fonts();
+    assert!(fonts.len() >= FALLBACK_FONT_COUNT);
+    assert_eq!(fonts[0].as_slice(), REGULAR_FONT);
+    assert_eq!(fonts[1].as_slice(), BOLD_FONT);
+  }
+
+  #[test]
+  fn read_non_empty_file_ignores_missing_and_empty_files() {
+    assert!(read_non_empty_file(Path::new("no-existe-esta-fuente.ttf")).is_none());
+    let empty_path = std::env::temp_dir().join(format!("cocomo-empty-font-{}.ttf", std::process::id()));
+    std::fs::write(&empty_path, b"").expect("temp file should be writable");
+    assert!(read_non_empty_file(&empty_path).is_none());
+    let _ = std::fs::remove_file(&empty_path);
   }
 
   #[test]
